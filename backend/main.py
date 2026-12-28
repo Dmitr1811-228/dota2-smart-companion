@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -11,6 +11,10 @@ from advisor import recommend_heroes
 from config import GEMINI_API_KEY, GEMINI_MODEL, PORT
 from db import get_all_settings, init_db, set_setting
 from opendota import get_hero_matchups, get_heroes, get_player_heroes
+from vision import VisionConfigError, recognize_draft_image
+
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
+MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
 @asynccontextmanager
@@ -21,7 +25,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Dota 2 Smart Companion",
-    version="0.2.0",
+    version="0.3.0",
     description="Draft advisor (OpenDota + Gemini Vision) and live Dota 2 GSI timers.",
     lifespan=lifespan,
 )
@@ -147,3 +151,33 @@ async def recommend_draft_picks(payload: DraftRecommendRequest) -> dict:
         "ally_ids": payload.ally_ids,
         "recommendations": recommendations,
     }
+
+
+@app.post("/api/draft/recognize")
+async def recognize_draft_photo(file: UploadFile = File(...)) -> dict:
+    content_type = (file.content_type or "").lower()
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported image type: {content_type or 'unknown'}",
+        )
+
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image exceeds 10 MB limit")
+
+    try:
+        catalog = await get_heroes()
+        result = await asyncio.to_thread(recognize_draft_image, image_bytes, content_type, catalog)
+    except VisionConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Invalid vision response: {exc}") from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"OpenDota error: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Vision API error: {exc}") from exc
+
+    return result
