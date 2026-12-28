@@ -7,13 +7,14 @@
 
 > Проект использует только официальный **Game State Integration** и публичный **OpenDota API** — без модификации файлов игры и без риска блокировки.
 
-## Текущий статус (v0.1.0 — День 1)
+## Текущий статус (v0.2.0 — День 2)
 
 - [x] Каркас репозитория, `.gitignore`, шаблон `.env.example`
 - [x] Локальное хранилище настроек и кэша (`SQLite`)
 - [x] Базовый `FastAPI` сервер (`/api/health`, `/api/settings`)
 - [x] Шаблон конфигурации **Dota 2 GSI** и инструкция по установке
-- [ ] Интеграция с OpenDota API и движок рекомендаций по пикам
+- [x] Интеграция с OpenDota API (герои, статистика игрока, матч-апы) с SQLite-кэшем
+- [x] Движок рекомендаций по пикам (сглаженный винрейт + контрпики + фильтр по роли) и unit-тесты
 - [ ] Распознавание драфта по фото через Gemini Vision
 - [ ] Приёмник GSI-событий и WebSocket-поток таймеров
 - [ ] Интерфейс (PC + iPhone PWA)
@@ -23,14 +24,18 @@
 
 ```text
 ├── backend/
+│   ├── advisor.py         # ранжирование героев под пул и матч-апы
 │   ├── config.py          # чтение настроек из .env
 │   ├── db.py              # SQLite: настройки пользователя и API-кэш
 │   ├── main.py            # точка входа FastAPI
+│   ├── opendota.py        # клиент OpenDota API с кэшированием
 │   └── requirements.txt
 ├── docs/
 │   └── gsi-setup.md       # инструкция по подключению Dota 2 GSI
 ├── gsi/
 │   └── gamestate_integration_dota_smart.cfg
+├── tests/
+│   └── test_advisor.py    # unit-тесты движка рекомендаций
 ├── .env.example
 └── .gitignore
 ```
@@ -53,6 +58,20 @@ uvicorn main:app --host 0.0.0.0 --port 8765 --reload
 ```
 
 Проверка: откройте `http://127.0.0.1:8765/api/health` или интерактивную документацию `http://127.0.0.1:8765/docs`.
+
+### Основные эндпоинты
+
+- `GET /api/health` — статус сервера и конфигурации
+- `GET / PUT /api/settings` — сохранение `account_id`, роли и параметров уведомлений
+- `GET /api/heroes` — список героев Dota 2 (кэшируется на 24ч)
+- `GET /api/player/{account_id}/heroes?days=180` — личная статистика игрока по героям
+- `POST /api/draft/recommend` — топ пиков с учётом врагов, союзников, роли и личного пула
+
+### Тесты
+
+```powershell
+python -m unittest discover -s tests -v
+```
 
 ## Ветки
 
