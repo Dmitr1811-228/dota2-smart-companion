@@ -7,7 +7,7 @@
 
 > Проект использует только официальный **Game State Integration** и публичный **OpenDota API** — без модификации файлов игры и без риска блокировки.
 
-## Текущий статус (v0.2.0 — День 2)
+## Текущий статус (v0.3.0 — День 3)
 
 - [x] Каркас репозитория, `.gitignore`, шаблон `.env.example`
 - [x] Локальное хранилище настроек и кэша (`SQLite`)
@@ -15,7 +15,7 @@
 - [x] Шаблон конфигурации **Dota 2 GSI** и инструкция по установке
 - [x] Интеграция с OpenDota API (герои, статистика игрока, матч-апы) с SQLite-кэшем
 - [x] Движок рекомендаций по пикам (сглаженный винрейт + контрпики + фильтр по роли) и unit-тесты
-- [ ] Распознавание драфта по фото через Gemini Vision
+- [x] Распознавание драфта по фото/скриншоту через Gemini Vision (`POST /api/draft/recognize`)
 - [ ] Приёмник GSI-событий и WebSocket-поток таймеров
 - [ ] Интерфейс (PC + iPhone PWA)
 - [ ] Опциональный Telegram-бот для отправки фото драфта с телефона
@@ -29,13 +29,15 @@
 │   ├── db.py              # SQLite: настройки пользователя и API-кэш
 │   ├── main.py            # точка входа FastAPI
 │   ├── opendota.py        # клиент OpenDota API с кэшированием
+│   ├── vision.py          # распознавание драфта через Gemini Vision
 │   └── requirements.txt
 ├── docs/
 │   └── gsi-setup.md       # инструкция по подключению Dota 2 GSI
 ├── gsi/
 │   └── gamestate_integration_dota_smart.cfg
 ├── tests/
-│   └── test_advisor.py    # unit-тесты движка рекомендаций
+│   ├── test_advisor.py    # unit-тесты движка рекомендаций
+│   └── test_vision.py     # unit-тесты парсинга и матчинга героев
 ├── .env.example
 └── .gitignore
 ```
@@ -66,6 +68,7 @@ uvicorn main:app --host 0.0.0.0 --port 8765 --reload
 - `GET /api/heroes` — список героев Dota 2 (кэшируется на 24ч)
 - `GET /api/player/{account_id}/heroes?days=180` — личная статистика игрока по героям
 - `POST /api/draft/recommend` — топ пиков с учётом врагов, союзников, роли и личного пула
+- `POST /api/draft/recognize` — распознавание пиков Radiant/Dire по фото или скриншоту (Gemini Vision)
 
 ### Тесты
 
